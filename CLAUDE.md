@@ -12,7 +12,7 @@ Git repo `loui-s-git/ASiM1` on GitHub. The user usually adds files through GitHu
 - `drive_model.joblib`: `{"model": sklearn pipeline, "points": training data, "note": description}`, loaded once at start from next to `Franka_Robot_V18.py`. It has to be copied to the robot PC with the `.py` files; a pickled pipeline needs the same scikit-learn version for training and loading (pinned in `requirements.txt`).
 - `requirements.txt`: everything for dashboard and training: numpy, nicegui, panda-python (pinned to the robot PC), scikit-learn (pinned, see above), joblib, scipy, pandas.
 - `README.md`: English terminal commands for the robot PC (including training), then the teach-in checklist for all 17 paths (which ones are needed depends on the selected drive types) (formerly `Teach_Ablauf_V18.md`). Update it when path semantics or command-line options change.
-- `logs/`: session files copied over from the robot PC for analysis. The `.gitignore` is GitHub's Visual Studio template, and its `[Ll]ogs/` rule keeps `logs/` out of git.
+- `logs/`: session files copied over from the robot PC for analysis. The files there now (V17 session of 2026-11-23) are the wrong ones according to the user: do not use them as a basis for anything; wait for new logs. The `.gitignore` is GitHub's Visual Studio template, and its `[Ll]ogs/` rule keeps `logs/` out of git.
 
 Referenced below but not in this repo (ask the user for a copy if you need one):
 

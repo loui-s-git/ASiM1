@@ -668,14 +668,21 @@ class Twin:
             return
         th = self.th
         with self.scene:
+            bins = set()                                  # V18: one box + label per container (3 ways lead to reject)
             for name in ALL_PATHS:
                 qs = waypoints.get(name)
                 if not qs:
                     continue
                 cls = PATH_CLASS.get(name) or HOME_CLASS.get(name)
                 color = th["ink2"] if cls is None else th[cls if cls != "reject" else "other"]
-                kind = "home" if name in HOME_CLASS or name == "start_to_weigh" else ("bin" if cls else name)
-                self._draw_path(qs, color, PATH_LABEL[name], kind)
+                if name in HOME_CLASS or name == "start_to_weigh" or cls in bins:
+                    kind = "home"                         # no box, no label
+                elif cls:
+                    kind = "bin"
+                    bins.add(cls)
+                else:
+                    kind = name
+                self._draw_path(qs, color, LABEL[cls] if kind == "bin" else PATH_LABEL[name], kind)
             if draft:
                 self._draw_path(draft, th["accent"], f"draft · {draft_name}", "draft", big=True)
 

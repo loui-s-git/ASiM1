@@ -175,7 +175,7 @@ Directly afterwards.
 - [ ] **P5 start point:** press "Finish at the start point". This appends the exact start point.
 - [ ] **Save.**
 
-If you leave out P5, the program still appends the start point, but it then drives an untaught jump, up to 1.67 rad in the last log.
+If you leave out P5, the program still appends the start point, but it then drives an untaught jump to it.
 
 ## 8. `to_hdd25`: from the end of `out_bench25` to above the HDD 2.5″ container
 
