@@ -86,7 +86,7 @@ Regeln für jeden Pfad:
 - **Der Arm fährt zwischen zwei Punkten keine gerade Linie.** Setz die Punkte deshalb dicht an Halterung, Bench und Kisten. Im freien Raum reichen größere Abstände.
 - **Klapp die Gelenkstellung nicht um.** Lass den Ellbogen oben und dreh das Handgelenk zwischen zwei Punkten nur wenig. In der Telemetrie sollte kein Gelenk gelb werden.
 - **Zwischen zwei W muss sich der Arm bewegen.** Sonst verwirft das Dashboard den Punkt.
-- **Lies nach jedem Speichern das Log.** Dort darf keine Meldung „Gap after saving“ stehen. Bei den Bench-Pfaden muss „Bench seat OK“ erscheinen.
+- **Lies nach jedem Speichern das Log.** Dort darf keine Meldung „Gap after saving“ stehen.
 - **Teach mit echtem Laufwerk, wo es um Abstände geht.** Halt das Laufwerk zwischen die Finger und drück „Test grasp“. Der Greifer schließt dann, ohne dass der Arm fährt.
 - **Eine 3.5″-HDD zieht den Arm im Teaching-Modus etwas nach unten,** weil ihr Gewicht nicht kompensiert wird. Stütz den Arm dann mit der Hand.
 - Beim ersten Speichern einer Sitzung legt das Dashboard automatisch `waypoints.json.bak` an.
@@ -146,7 +146,7 @@ Direkt im Anschluss, der Arm steht noch am Anfahrpunkt und hält das SSD.
 - [ ] **P3:** weiter hoch, bis das SSD ganz aus der Bench ist und 2 cm Luft hat. W.
 - [ ] **P4:** von der Bench weg in Richtung Kisten, auf sicherer Höhe. W.
 - [ ] **P5 neutrale Pose,** frei von beiden Benches. Hier starten `to_ssd` und `to_hdd25`. W.
-- [ ] **Speichern.** Im Log muss „Bench seat OK“ stehen.
+- [ ] **Speichern.**
 
 ## 6. `to_ssd`: vom Ende von `out_bench25` bis über die SSD-Kiste
 
@@ -216,7 +216,7 @@ Direkt im Anschluss, der Arm steht noch am Anfahrpunkt und hält die HDD.
 - [ ] **P3:** weiter hoch, bis die HDD ganz aus der Bench ist und 2 cm Luft hat. W.
 - [ ] **P4:** von der Bench weg in Richtung Kisten, auf sicherer Höhe. W.
 - [ ] **P5 neutrale Pose,** frei von beiden Benches. Hier startet `to_hdd35`. W.
-- [ ] **Speichern.** Im Log muss „Bench seat OK“ stehen.
+- [ ] **Speichern.**
 
 ## 12. `to_hdd35`: vom Ende von `out_bench35` bis über die HDD-3.5″-Kiste
 
@@ -286,7 +286,7 @@ Nötig, wenn die Pfade 10 bis 13 geteacht sind und die Defect rate über 0 liegt
 
 ## Prüfen und Testen
 
-- [ ] **Statuschips grün.** Im Sortierzyklus müssen vor allem „Paths 8/8“, „Paths connected“ und „Bench seats“ grün sein.
+- [ ] **Statuschips grün.** Im Sortierzyklus müssen vor allem „Paths 8/8“ und „Paths connected“ grün sein.
 - [ ] **Test drive je Route.** Fahr nacheinander die Routen SSD, HDD 2.5″, HDD 3.5″, Reject, Defect 2.5″ und Defect 3.5″, mit der Hand am STOP. Der Bestätigungsdialog listet ungeteachte Direktfahrten auf. Erwartet ist dort nur der kurze Schritt vom Anfahrpunkt hinunter zum Sitz in der Bench.
 - [ ] **Dry Run pro Kiste,** ohne Teil.
 - [ ] **„Measure only“** mit je einem echten Teil pro Typ. Das prüft Greifen, Hub, Wiegen und Zurücklegen.

@@ -72,7 +72,6 @@ HOME_PATH = {"hdd35": "home_hdd35", "hdd25": "home_hdd25", "ssd": "home_ssd", "r
 HOME_CLASS = {v: k for k, v in HOME_PATH.items()}
 BENCH_OUT = {"to_bench25": "out_bench25", "to_bench35": "out_bench35"}
 BENCH_REJECT = {"to_bench25": "to_reject25", "to_bench35": "to_reject35"}   # V18: defective after the bench test
-SEAT_XY_TOL_MM, SEAT_ANG_TOL_DEG = 5.0, 4.0   # V18: exit path must start straight below the end of the bench path
 # the taught paths in driving order (LIFT = straight lift out of the holder) — used by 'Drive to end of previous path'
 LIFT = "<lift>"
 CHAIN_BEFORE = {
@@ -597,42 +596,6 @@ class Controller:
             out.append(f"bench test defect rate {self.s.defect_pct:g} % → teach {', '.join(need)} (or set it to 0)")
         return out
 
-    @staticmethod
-    def seat_offset(q_bench_end, q_seat) -> Tuple[float, float, float]:
-        """V18: seat (first point of out_bench*) relative to the end of to_bench*: beside [mm], turned [°],
-        below [mm] — from the taught joints via FK."""
-        Ta, Ts = fk(np.asarray(q_bench_end, dtype=float)), fk(np.asarray(q_seat, dtype=float))
-        dxy = float(np.linalg.norm(Ts[:2, 3] - Ta[:2, 3])) * 1000.0
-        ang = math.degrees(math.acos(float(np.clip((np.trace(Ta[:3, :3].T @ Ts[:3, :3]) - 1.0) / 2.0, -1.0, 1.0))))
-        return dxy, ang, float(Ta[2, 3] - Ts[2, 3]) * 1000.0
-
-    def bench_geometry(self, bench_path: str) -> Optional[Tuple[bool, str]]:
-        """V18: the part goes straight down into the bench and is picked up there, so out_bench* has to start
-        straight below the end of to_bench*. None while one of the two paths is not taught."""
-        out_name = BENCH_OUT[bench_path]
-        a, o = self.waypoints.get(bench_path), self.waypoints.get(out_name)
-        if not a or not o:
-            return None
-        dxy, ang, dz = self.seat_offset(a[-1], o[0])
-        if dxy <= SEAT_XY_TOL_MM and ang <= SEAT_ANG_TOL_DEG and -1.0 <= dz <= 200.0:
-            return True, f"{out_name} starts {max(dz, 0.0):.0f} mm straight below the end of {bench_path}"
-        where = f"{dxy:.0f} mm beside, {ang:.0f}° turned and " + (f"{dz:.0f} mm below" if dz >= 0 else f"{-dz:.0f} mm ABOVE")
-        return False, (f"{out_name} starts {where} the end of {bench_path} — it must start straight below "
-                       f"(≤ {SEAT_XY_TOL_MM:g} mm, ≤ {SEAT_ANG_TOL_DEG:g}°). Re-teach {out_name}: 'Drive to end of "
-                       "previous path', then ▼ until the part sits in the bench, W, then the way out")
-
-    def bench_blockers(self, mode: str, target: Optional[str] = None) -> List[str]:
-        """V18: benches this cycle can visit whose exit path does not start straight below the bench path."""
-        if mode == "measure" or (mode == "dry" and target == "reject"):
-            return []
-        benches = [BENCH_PATH[target]] if mode == "dry" and target in BENCH_PATH else list(BENCH_OUT)
-        out = []
-        for b in dict.fromkeys(benches):
-            g = self.bench_geometry(b)
-            if g is not None and not g[0]:
-                out.append(g[1])
-        return out
-
     def _link_targets(self, name: str) -> Tuple[Optional[Tuple[np.ndarray, str, float]],
                                                  Optional[Tuple[np.ndarray, str, float]]]:
         """V13: where a path must start / end so that no untaught move happens: (joints, label, tolerance [rad])."""
@@ -709,7 +672,6 @@ class Controller:
         miss = self.missing_paths()
         issues = self.path_issues()
         gaps = self.path_gaps()
-        geo = [g for g in (self.bench_geometry(b) for b in BENCH_OUT) if g is not None]
         mode, errs = self.tele.get("mode", "—"), self.tele.get("errors", "")
         robot_ok = self.connected and mode not in ("kReflex", "kUserStopped", "kOther") and not errs
         return [
@@ -718,8 +680,6 @@ class Controller:
              ("missing: " + ", ".join(miss)) if miss else (issues[0] if issues else "taught")),
             ("Paths connected", not gaps, "every path starts where the previous one ends" if not gaps else
              f"{len(gaps)} gap(s) — worst: {gaps[0][0]} {gaps[0][1]:.2f} rad"),
-            ("Bench seats", all(g[0] for g in geo), "not taught yet" if not geo else
-             next((g[1] for g in geo if not g[0]), " · ".join(g[1] for g in geo))),
             ("Gripper", self.connected and self.max_width > 0.01,
              f"opens {self.max_width * 1000:.1f} mm" if self.max_width > 0.01 else "not homed"),
             ("Robot " + (NICE_MODE.get(mode, mode) if self.connected else "—"), robot_ok, errs or "no errors"),
@@ -1452,12 +1412,6 @@ class Controller:
             self.warn(f"Gap after saving {name}: {lbl} {d:.2f} rad (untaught move)")
         if gaps:
             self.toast(f"{name}: {len(gaps)} gap(s) to the neighbouring paths — see the log", "warning")
-        bench = name if name in BENCH_OUT else next((b for b, o in BENCH_OUT.items() if o == name), None)
-        g = self.bench_geometry(bench) if bench else None
-        if g is not None:                      # V18: seat straight below the end of the bench path?
-            (self.ok if g[0] else self.warn)(("Bench seat OK: " if g[0] else "Bench seat NOT OK: ") + g[1])
-            if not g[0]:
-                self.toast(f"{BENCH_OUT[bench]} does not start straight below {bench} — see the log", "warning")
         self.draft = []
         self.ver["draft"] += 1
 
@@ -1499,7 +1453,6 @@ class Controller:
             blockers.append("no 'home_reject' path taught")
         if mode == "dry" and target == "hdd35" and not self.hdd35_taught():
             blockers.append("the 3.5″ paths (" + ", ".join(HDD35_PATHS) + ") are not all taught")
-        blockers += self.bench_blockers(mode, target)
         if blockers:
             self.toast("Cannot start: " + "; ".join(blockers), "warning")
             return False
@@ -1539,9 +1492,6 @@ class Controller:
         """One part (V8): start → weigh spot (empty: tare) → holder (grasp = width) → lift → weigh spot (weigh,
         classify) → test bench of its form factor (lower, open, test, re-grasp) → container → start.
         'measure' puts the part back into the holder; 'dry' drives the paths without a part."""
-        bad = self.bench_blockers(mode, target)    # V18: also for auto mode — refuse before anything moves
-        if bad:
-            raise RuntimeError("; ".join(bad))
         s = copy.copy(self.s).clamp()             # parameter changes apply from the next part
         wp = {k: [np.asarray(q, dtype=float) for q in v] for k, v in self.waypoints.items() if v}
         to_holder = wp["to_holder"]
@@ -2964,13 +2914,6 @@ class RobotPanels:
                 d = float(np.max(np.abs(np.asarray(c.tele["q"], dtype=float) - st[0])))
                 hint = (f"Starts at the {st[1]} — arm is {d:.2f} rad away"
                         + (" ✓" if d <= st[2] else " → 'Drive to end of previous path' first"))
-            bench = next((b for b, o in BENCH_OUT.items() if o == c.draft_path), None)
-            if bench and c.waypoints.get(bench) and not c.draft:      # V18: seat straight below the bench path
-                dxy, ang, dz = c.seat_offset(c.waypoints[bench][-1], c.tele["q"])
-                good = dxy <= SEAT_XY_TOL_MM and ang <= SEAT_ANG_TOL_DEG and dz >= -1.0
-                hint = (f"First point = where the part sits, straight below the end of {bench}: arm is "
-                        f"{dxy:.0f} mm beside, {ang:.0f}° turned, {dz:.0f} mm below"
-                        + (" ✓" if good else " → 'Drive to end of previous path', then ▼"))
             self.l_link.set_text(hint)
             self.l_link.set_visibility(bool(hint))
         en = bool(stored) and not c.busy
