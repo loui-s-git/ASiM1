@@ -62,14 +62,14 @@ Alle 17 Pfade, jeder mit mindestens 5 Wegpunkten. Halte die Reihenfolge ein: Jed
 | 7 | `home_ssd` | Abwurf über der SSD-Kiste | Startpunkt | ja |
 | 8 | `to_hdd25` | Ende von `out_bench25` | Abwurf über der HDD-2.5″-Kiste | ja |
 | 9 | `home_hdd25` | Abwurf über der HDD-2.5″-Kiste | Startpunkt | ja |
-| 10 | `to_bench35` | Wiegeplatz | Anfahrpunkt über der 3.5″-Bench | ja |
-| 11 | `out_bench35` | Sitz in der 3.5″-Bench | neutrale Pose neben den Benches | ja |
-| 12 | `to_hdd35` | Ende von `out_bench35` | Abwurf über der HDD-3.5″-Kiste | ja |
-| 13 | `home_hdd35` | Abwurf über der HDD-3.5″-Kiste | Startpunkt | ja |
+| 10 | `to_bench35` | Wiegeplatz | Anfahrpunkt über der 3.5″-Bench || optional, nur alle vier zusammen |
+| 11 | `out_bench35` | Sitz in der 3.5″-Bench | neutrale Pose neben den Benches || optional, nur alle vier zusammen |
+| 12 | `to_hdd35` | Ende von `out_bench35` | Abwurf über der HDD-3.5″-Kiste || optional, nur alle vier zusammen |
+| 13 | `home_hdd35` | Abwurf über der HDD-3.5″-Kiste | Startpunkt || optional, nur alle vier zusammen |
 | 14 | `to_reject` | Wiegeplatz | Abwurf über der Reject-Kiste | nur mit Reject |
 | 15 | `home_reject` | Abwurf über der Reject-Kiste | Startpunkt | mit `to_reject` oder Defect rate > 0 |
 | 16 | `to_reject25` | Ende von `out_bench25` | Abwurf über der Reject-Kiste | bei Defect rate > 0 |
-| 17 | `to_reject35` | Ende von `out_bench35` | Abwurf über der Reject-Kiste | bei Defect rate > 0 |
+| 17 | `to_reject35` | Ende von `out_bench35` | Abwurf über der Reject-Kiste | mit 10–13 und Defect rate > 0 |
 
 ## Vorbereitung und Grundregeln
 
@@ -196,6 +196,8 @@ Direkt im Anschluss.
 
 ## 10. `to_bench35`: vom Wiegeplatz zum Anfahrpunkt über der 3.5″-Bench
 
+Die Pfade 10 bis 13 sind optional. Fehlt einer davon, legt der Roboter erkannte HDDs 3.5″ zurück in den Halter, und der Dry Run zur HDD-3.5″-Kiste ist gesperrt. SSDs und HDDs 2.5″ laufen normal.
+
 Nach dem Drive-Button steht der Arm am Wiegeplatz. Nimm dort eine HDD 3.5″ mit „Test grasp“ in den Greifer und stütz den Arm.
 
 - [ ] **P1 Wiegeplatz:** sofort W.
@@ -273,7 +275,7 @@ Nötig, wenn die Defect rate unter „Testing bench“ über 0 liegt (Standard 5
 
 ## 17. `to_reject35`: von der 3.5″-Bench-Ausfahrt zur Reject-Kiste
 
-Nötig, wenn die Defect rate über 0 liegt. Defekte HDDs 3.5″ fahren über diesen Pfad in die Reject-Kiste. Der Drive-Button fährt die Kette bis zum Ende von `out_bench35`. Nimm dort eine HDD 3.5″ mit „Test grasp“ in den Greifer und stütz den Arm.
+Nötig, wenn die Pfade 10 bis 13 geteacht sind und die Defect rate über 0 liegt. Defekte HDDs 3.5″ fahren über diesen Pfad in die Reject-Kiste. Der Drive-Button fährt die Kette bis zum Ende von `out_bench35`. Nimm dort eine HDD 3.5″ mit „Test grasp“ in den Greifer und stütz den Arm.
 
 - [ ] **P1 Ende von `out_bench35`:** sofort W.
 - [ ] **P2 Zwischenpunkt** um Hindernisse herum, mit Abstand zur 2.5″-Bench.
@@ -284,7 +286,7 @@ Nötig, wenn die Defect rate über 0 liegt. Defekte HDDs 3.5″ fahren über die
 
 ## Prüfen und Testen
 
-- [ ] **Statuschips grün.** Im Sortierzyklus müssen vor allem „Paths 12/12“, „Paths connected“ und „Bench seats“ grün sein.
+- [ ] **Statuschips grün.** Im Sortierzyklus müssen vor allem „Paths 8/8“, „Paths connected“ und „Bench seats“ grün sein.
 - [ ] **Test drive je Route.** Fahr nacheinander die Routen SSD, HDD 2.5″, HDD 3.5″, Reject, Defect 2.5″ und Defect 3.5″, mit der Hand am STOP. Der Bestätigungsdialog listet ungeteachte Direktfahrten auf. Erwartet ist dort nur der kurze Schritt vom Anfahrpunkt hinunter zum Sitz in der Bench.
 - [ ] **Dry Run pro Kiste,** ohne Teil.
 - [ ] **„Measure only“** mit je einem echten Teil pro Typ. Das prüft Greifen, Hub, Wiegen und Zurücklegen.

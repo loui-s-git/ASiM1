@@ -59,11 +59,13 @@ SETTINGS_FILE = Path("dashboard_settings.json")
 # V6: one test bench per form factor (franka_sort.py still has a single 'to_bench'); V8: weigh spot 'to_weigh'
 # V9: own way back to the start point from every container (home_*), so the arm does not cut through obstacles
 # V11: short taught exit path out of each bench (out_bench*) instead of a fixed straight lift
-PATHS = ["to_holder", "to_weigh", "to_bench25", "to_bench35", "out_bench25", "out_bench35", "to_hdd35", "to_hdd25",
-         "to_ssd", "home_hdd35", "home_hdd25", "home_ssd"]            # required
+PATHS = ["to_holder", "to_weigh", "to_bench25", "out_bench25", "to_hdd25", "to_ssd", "home_hdd25", "home_ssd"]  # required
+HDD35_PATHS = ("to_bench35", "out_bench35", "to_hdd35", "home_hdd35")   # V18: optional — without them HDD 3.5″ → holder
 # V18: to_reject25/35 take parts that failed the (simulated) bench test from the bench exit to the reject container
-OPTIONAL_PATHS = ["start_to_weigh", "to_reject", "home_reject", "to_reject25", "to_reject35"]
-ALL_PATHS = ["start_to_weigh"] + PATHS + ["to_reject25", "to_reject35", "to_reject", "home_reject"]  # route order
+OPTIONAL_PATHS = ["start_to_weigh", *HDD35_PATHS, "to_reject", "home_reject", "to_reject25", "to_reject35"]
+ALL_PATHS = ["start_to_weigh", "to_holder", "to_weigh", "to_bench25", "to_bench35", "out_bench25", "out_bench35",  # route
+             "to_hdd35", "to_hdd25", "to_ssd", "home_hdd35", "home_hdd25", "home_ssd",                           # order
+             "to_reject25", "to_reject35", "to_reject", "home_reject"]
 CLASS_TO_PATH = {"hdd35": "to_hdd35", "hdd25": "to_hdd25", "ssd": "to_ssd", "reject": "to_reject"}
 BENCH_PATH = {"ssd": "to_bench25", "hdd25": "to_bench25", "hdd35": "to_bench35"}   # SSDs (2.5″) use the 2.5″ bench
 HOME_PATH = {"hdd35": "home_hdd35", "hdd25": "home_hdd25", "ssd": "home_ssd", "reject": "home_reject"}
@@ -110,16 +112,16 @@ PATH_HINT = {
                 "weigh spot). Driven with the part for weighing (and backwards when a part is put back)",
     "to_bench25": "weigh spot → … → approach pose 2–5 cm ABOVE the 2.5″ test bench (HDD 2.5″ and SSD; "
                   "descent is force-guarded)",
-    "to_bench35": "weigh spot → … → approach pose 2–5 cm ABOVE the 3.5″ test bench (descent is force-guarded)",
+    "to_bench35": "optional (HDD 3.5″) · weigh spot → … → approach pose 2–5 cm ABOVE the 3.5″ test bench (descent is force-guarded)",
     "out_bench25": "short exit from the 2.5″ bench: FIRST point = where the part sits in the bench (gripper on it) "
                    "→ … → clear of the bench. Driven with the part after the re-grasp",
-    "out_bench35": "short exit from the 3.5″ bench: FIRST point = where the part sits in the bench (gripper on it) "
+    "out_bench35": "optional (HDD 3.5″) · short exit from the 3.5″ bench: FIRST point = where the part sits in the bench (gripper on it) "
                    "→ … → clear of the bench. Driven with the part after the re-grasp",
-    "to_hdd35": "end of the 3.5″ bench exit → … → drop pose over the 3.5″ HDD container",
+    "to_hdd35": "optional (HDD 3.5″) · end of the 3.5″ bench exit → … → drop pose over the 3.5″ HDD container",
     "to_hdd25": "end of the 2.5″ bench exit → … → drop pose over the 2.5″ HDD container",
     "to_ssd": "end of the 2.5″ bench exit → … → drop pose over the SSD container",
     "to_reject": "optional · weigh spot → … → drop pose over a reject container (rejects skip the bench)",
-    "home_hdd35": "drop pose over the 3.5″ HDD container → … around obstacles … → start point "
+    "home_hdd35": "optional (HDD 3.5″) · drop pose over the 3.5″ HDD container → … around obstacles … → start point "
                   "(≥ 2 points; the start point is added automatically at the end)",
     "home_hdd25": "drop pose over the 2.5″ HDD container → … around obstacles … → start point "
                   "(≥ 2 points; the start point is added automatically at the end)",
@@ -583,13 +585,14 @@ class Controller:
         if miss:
             return ["missing paths: " + ", ".join(miss)]
         out = [f"'{p}' needs ≥ 2 waypoints" for p in ("to_holder", "to_weigh", "to_bench25", "to_bench35")
-               if len(self.waypoints[p]) < 2]
+               if 0 < len(self.waypoints.get(p, [])) < 2]
         flat = [p for p in PATHS if len(self.waypoints[p]) >= 2 and self.path_span(p) < 0.01]
         if flat:
             out.append("waypoints (almost) identical in " + ", ".join(flat) + " — robot would not move, teach again")
         if self.waypoints.get("to_reject") and not self.waypoints.get("home_reject"):
             out.append("'to_reject' is taught → teach 'home_reject' (way back from the reject container) too")
-        need = [p for p in ("to_reject25", "to_reject35", "home_reject") if not self.waypoints.get(p)]
+        rej = ("to_reject25", "home_reject") + (("to_reject35",) if self.hdd35_taught() else ())
+        need = [p for p in rej if not self.waypoints.get(p)]
         if self.s.defect_pct > 0 and need:                  # V18: defective parts go from the bench to the reject bin
             out.append(f"bench test defect rate {self.s.defect_pct:g} % → teach {', '.join(need)} (or set it to 0)")
         return out
@@ -681,6 +684,10 @@ class Controller:
                 if d > en[2]:
                     out.append((f"{name} → {en[1]}", d))
         return sorted(out, key=lambda x: -x[1])
+
+    def hdd35_taught(self) -> bool:
+        """V18: the 3.5″ bench and container paths are optional; without them HDD 3.5″ parts go back to the holder."""
+        return all(self.waypoints.get(p) for p in HDD35_PATHS)
 
     def missing_paths(self) -> List[str]:
         return [p for p in PATHS if not self.waypoints.get(p)]
@@ -1490,6 +1497,8 @@ class Controller:
             blockers.append("no 'to_reject' path taught")
         if mode == "dry" and target == "reject" and not self.waypoints.get("home_reject"):
             blockers.append("no 'home_reject' path taught")
+        if mode == "dry" and target == "hdd35" and not self.hdd35_taught():
+            blockers.append("the 3.5″ paths (" + ", ".join(HDD35_PATHS) + ") are not all taught")
         blockers += self.bench_blockers(mode, target)
         if blockers:
             self.toast("Cannot start: " + "; ".join(blockers), "warning")
@@ -1675,9 +1684,10 @@ class Controller:
             if cls == "reject":
                 self.warn(f"#{n} reject: {why}")
             # ---- measure only, or a reject without reject container: put the part back into the holder
-            if mode == "measure" or (cls == "reject" and "to_reject" not in wp):
+            if (mode == "measure" or (cls == "reject" and "to_reject" not in wp)
+                    or (cls == "hdd35" and not self.hdd35_taught())):     # V18: 3.5″ paths are optional
                 if mode != "measure":
-                    self.warn(f"#{n} no 'to_reject' path taught → putting the part back into the holder")
+                    self.warn(f"#{n} no taught way for {LABEL[cls]} → putting the part back into the holder")
                 key = "put_back" if mode == "measure" else "to_bin"
                 self._skip_pending(keep=(key, "home"))
                 with self._step(key, "Put back"):
