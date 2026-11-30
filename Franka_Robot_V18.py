@@ -59,10 +59,12 @@ SETTINGS_FILE = Path("dashboard_settings.json")
 # V6: one test bench per form factor (franka_sort.py still has a single 'to_bench'); V8: weigh spot 'to_weigh'
 # V9: own way back to the start point from every container (home_*), so the arm does not cut through obstacles
 # V11: short taught exit path out of each bench (out_bench*) instead of a fixed straight lift
-PATHS = ["to_holder", "to_weigh", "to_bench25", "out_bench25", "to_hdd25", "to_ssd", "home_hdd25", "home_ssd"]  # required
-HDD35_PATHS = ("to_bench35", "out_bench35", "to_hdd35", "home_hdd35")   # V18: optional — without them HDD 3.5″ → holder
+PATHS = ["to_holder", "to_weigh"]                                   # always required
+# V18: each drive type can be switched on/off (Settings.use_*); a selected type needs its whole chain
+TYPE_PATHS = {"ssd": ("to_bench25", "out_bench25", "to_ssd", "home_ssd"),
+              "hdd25": ("to_bench25", "out_bench25", "to_hdd25", "home_hdd25"),
+              "hdd35": ("to_bench35", "out_bench35", "to_hdd35", "home_hdd35")}
 # V18: to_reject25/35 take parts that failed the (simulated) bench test from the bench exit to the reject container
-OPTIONAL_PATHS = ["start_to_weigh", *HDD35_PATHS, "to_reject", "home_reject", "to_reject25", "to_reject35"]
 ALL_PATHS = ["start_to_weigh", "to_holder", "to_weigh", "to_bench25", "to_bench35", "out_bench25", "out_bench35",  # route
              "to_hdd35", "to_hdd25", "to_ssd", "home_hdd35", "home_hdd25", "home_ssd",                           # order
              "to_reject25", "to_reject35", "to_reject", "home_reject"]
@@ -111,16 +113,16 @@ PATH_HINT = {
                 "weigh spot). Driven with the part for weighing (and backwards when a part is put back)",
     "to_bench25": "weigh spot → … → approach pose 2–5 cm ABOVE the 2.5″ test bench (HDD 2.5″ and SSD; "
                   "descent is force-guarded)",
-    "to_bench35": "optional (HDD 3.5″) · weigh spot → … → approach pose 2–5 cm ABOVE the 3.5″ test bench (descent is force-guarded)",
+    "to_bench35": "weigh spot → … → approach pose 2–5 cm ABOVE the 3.5″ test bench (descent is force-guarded)",
     "out_bench25": "short exit from the 2.5″ bench: FIRST point = where the part sits in the bench (gripper on it) "
                    "→ … → clear of the bench. Driven with the part after the re-grasp",
-    "out_bench35": "optional (HDD 3.5″) · short exit from the 3.5″ bench: FIRST point = where the part sits in the bench (gripper on it) "
+    "out_bench35": "short exit from the 3.5″ bench: FIRST point = where the part sits in the bench (gripper on it) "
                    "→ … → clear of the bench. Driven with the part after the re-grasp",
-    "to_hdd35": "optional (HDD 3.5″) · end of the 3.5″ bench exit → … → drop pose over the 3.5″ HDD container",
+    "to_hdd35": "end of the 3.5″ bench exit → … → drop pose over the 3.5″ HDD container",
     "to_hdd25": "end of the 2.5″ bench exit → … → drop pose over the 2.5″ HDD container",
     "to_ssd": "end of the 2.5″ bench exit → … → drop pose over the SSD container",
     "to_reject": "optional · weigh spot → … → drop pose over a reject container (rejects skip the bench)",
-    "home_hdd35": "optional (HDD 3.5″) · drop pose over the 3.5″ HDD container → … around obstacles … → start point "
+    "home_hdd35": "drop pose over the 3.5″ HDD container → … around obstacles … → start point "
                   "(≥ 2 points; the start point is added automatically at the end)",
     "home_hdd25": "drop pose over the 2.5″ HDD container → … around obstacles … → start point "
                   "(≥ 2 points; the start point is added automatically at the end)",
@@ -254,6 +256,9 @@ class Settings:
     teach_buttons: bool = False
     # classification    (V18: trained model, drive_model.json)
     ssd_min_conf_pct: float = 60.0     # V18: model must be this sure for SSD, else the likelier HDD (0 = argmax)
+    use_ssd: bool = True               # V18: drive types that are sorted; the others go back into the holder
+    use_hdd25: bool = True
+    use_hdd35: bool = True
     reject_enabled: bool = False
     ssd_mass_min_g: float = 30.0
     hdd25_mass_max_g: float = 180.0
@@ -585,12 +590,13 @@ class Controller:
             return ["missing paths: " + ", ".join(miss)]
         out = [f"'{p}' needs ≥ 2 waypoints" for p in ("to_holder", "to_weigh", "to_bench25", "to_bench35")
                if 0 < len(self.waypoints.get(p, [])) < 2]
-        flat = [p for p in PATHS if len(self.waypoints[p]) >= 2 and self.path_span(p) < 0.01]
+        flat = [p for p in self.required_paths() if len(self.waypoints[p]) >= 2 and self.path_span(p) < 0.01]
         if flat:
             out.append("waypoints (almost) identical in " + ", ".join(flat) + " — robot would not move, teach again")
         if self.waypoints.get("to_reject") and not self.waypoints.get("home_reject"):
             out.append("'to_reject' is taught → teach 'home_reject' (way back from the reject container) too")
-        rej = ("to_reject25", "home_reject") + (("to_reject35",) if self.hdd35_taught() else ())
+        rej = ((("to_reject25",) if self.s.use_ssd or self.s.use_hdd25 else ())
+               + (("to_reject35",) if self.s.use_hdd35 else ()) + ("home_reject",))
         need = [p for p in rej if not self.waypoints.get(p)]
         if self.s.defect_pct > 0 and need:                  # V18: defective parts go from the bench to the reject bin
             out.append(f"bench test defect rate {self.s.defect_pct:g} % → teach {', '.join(need)} (or set it to 0)")
@@ -648,12 +654,13 @@ class Controller:
                     out.append((f"{name} → {en[1]}", d))
         return sorted(out, key=lambda x: -x[1])
 
-    def hdd35_taught(self) -> bool:
-        """V18: the 3.5″ bench and container paths are optional; without them HDD 3.5″ parts go back to the holder."""
-        return all(self.waypoints.get(p) for p in HDD35_PATHS)
+    def required_paths(self) -> List[str]:
+        """V18: base paths plus the whole chain of every selected drive type (Settings.use_*), in route order."""
+        need = set(PATHS).union(*(TYPE_PATHS[c] for c in TYPE_PATHS if getattr(self.s, f"use_{c}")))
+        return [p for p in ALL_PATHS if p in need]
 
     def missing_paths(self) -> List[str]:
-        return [p for p in PATHS if not self.waypoints.get(p)]
+        return [p for p in self.required_paths() if not self.waypoints.get(p)]
 
     def cycle_blockers(self, ignore_busy: bool = False) -> List[str]:
         out = []
@@ -676,7 +683,7 @@ class Controller:
         robot_ok = self.connected and mode not in ("kReflex", "kUserStopped", "kOther") and not errs
         return [
             ("Connected", self.connected, self.s.robot_ip if self.connected else "press Connect"),
-            (f"Paths {len(PATHS) - len(miss)}/{len(PATHS)}", not issues,
+            (f"Paths {len(self.required_paths()) - len(miss)}/{len(self.required_paths())}", not issues,
              ("missing: " + ", ".join(miss)) if miss else (issues[0] if issues else "taught")),
             ("Paths connected", not gaps, "every path starts where the previous one ends" if not gaps else
              f"{len(gaps)} gap(s) — worst: {gaps[0][0]} {gaps[0][1]:.2f} rad"),
@@ -1383,6 +1390,54 @@ class Controller:
         self.draft = []
         self.ver["draft"] += 1
 
+    def teach_edit(self) -> None:
+        """V18: load the stored path into the draft to change single waypoints, then 'Save path'."""
+        stored = self.waypoints.get(self.draft_path)
+        if self.draft or not stored:
+            self.toast("Clear the draft first" if self.draft else f"{self.draft_path} has no stored waypoints", "warning")
+            return
+        self.draft = [list(q) for q in stored]
+        self.ver["draft"] += 1
+        self.info(f"{self.draft_path}: {len(stored)} stored waypoints loaded — change them, then 'Save path'")
+
+    def teach_set(self, i: int, insert: bool = False) -> None:
+        """V18: replace draft waypoint i with the current pose, or insert the current pose after it."""
+        if not self.connected or self.busy:
+            self.toast("Connect first" if not self.connected else f"Busy ({self.job})", "warning")
+            return
+        q = [round(float(x), 6) for x in self._read_q()]
+        if insert:
+            self.draft.insert(i + 1, q)
+        else:
+            self.draft[i] = q
+        self.ver["draft"] += 1
+        self.info(f"{self.draft_path}: waypoint {i + 2 if insert else i + 1} {'inserted' if insert else 'replaced'}"
+                  f"  q = {np.round(q, 3).tolist()}")
+
+    def teach_remove(self, i: int) -> None:
+        self.draft.pop(i)
+        self.ver["draft"] += 1
+
+    def teach_goto(self, i: int) -> bool:
+        return self.run_job("drive to waypoint", self._teach_goto, i)
+
+    def _teach_goto(self, i: int) -> None:
+        """V18: drive along the draft's own waypoints to waypoint i, starting at the one nearest to the arm."""
+        pts = [np.asarray(p, dtype=float) for p in self.draft]
+        q = self._read_q()
+        d = [float(np.max(np.abs(q - p))) for p in pts]
+        j = int(np.argmin(d))
+        if d[j] > 0.3:
+            raise RuntimeError(f"the arm is {d[j]:.2f} rad from the nearest waypoint of {self.draft_path} — "
+                               "'Drive to end of previous path' first")
+        was_teaching = self.teaching
+        if was_teaching:
+            self._set_teaching(False)
+        self._move_joints(pts[j:i + 1] if i >= j else pts[i:j + 1][::-1], self.s.home_speed,
+                          f"{self.draft_path} to waypoint {i + 1}")
+        if was_teaching:
+            self._set_teaching(True)
+
     def teach_select(self, name: str) -> bool:
         if self.draft and name != self.draft_path:
             self.toast(f"Save or clear the draft for {self.draft_path} first", "warning")
@@ -1451,8 +1506,9 @@ class Controller:
             blockers.append("no 'to_reject' path taught")
         if mode == "dry" and target == "reject" and not self.waypoints.get("home_reject"):
             blockers.append("no 'home_reject' path taught")
-        if mode == "dry" and target == "hdd35" and not self.hdd35_taught():
-            blockers.append("the 3.5″ paths (" + ", ".join(HDD35_PATHS) + ") are not all taught")
+        miss = [p for p in TYPE_PATHS.get(target, ()) if not self.waypoints.get(p)] if mode == "dry" else []
+        if miss:
+            blockers.append(f"paths for {LABEL[target]} not taught: " + ", ".join(miss))
         if blockers:
             self.toast("Cannot start: " + "; ".join(blockers), "warning")
             return False
@@ -1581,12 +1637,14 @@ class Controller:
                     out_name = BENCH_OUT[bench_path]
                     with self._step("bench_out", f"Exit path {PATH_LABEL[out_name]}"):   # no part → no force check
                         out_wps = wp[out_name]
-                        pa, oa = self._pose()           # V18: same way as with a part: straight down to the seat
-                        seat_z = self._bench_seat_z(out_name, out_wps[0], pa)
+                        k, seat_z = self._bench_seat(out_name, out_wps)   # V18: same way as with a part
+                        if k:
+                            self._move_joints(out_wps[:k], min(s.speed, 0.1), f"{out_name} down to above the seat")
+                        pa, oa = self._pose()
                         if pa[2] - seat_z > 0.001:
-                            self._move_pose(np.array([pa[0], pa[1], seat_z]), oa, min(float(s.speed), 0.1),
+                            self._move_pose(np.array([pa[0], pa[1], seat_z]), oa, min(s.speed, 0.1),
                                             "straight down to the seat (dry run)")
-                        self._move_joints(out_wps, s.speed, f"{out_name} (dry run)")
+                        self._move_joints(out_wps[k:], s.speed, f"{out_name} (dry run)")
                 with self._step("to_bin", f"To {LABEL[target]} container"):
                     self._move_joints(wp[path_name], s.speed, path_name)
                 with self._step("home"):
@@ -1635,9 +1693,11 @@ class Controller:
                 self.warn(f"#{n} reject: {why}")
             # ---- measure only, or a reject without reject container: put the part back into the holder
             if (mode == "measure" or (cls == "reject" and "to_reject" not in wp)
-                    or (cls == "hdd35" and not self.hdd35_taught())):     # V18: 3.5″ paths are optional
+                    or (cls in TYPE_PATHS and not (getattr(s, f"use_{cls}")             # V18: type not selected
+                                                   and all(p in wp for p in TYPE_PATHS[cls])))):  # or incomplete
                 if mode != "measure":
-                    self.warn(f"#{n} no taught way for {LABEL[cls]} → putting the part back into the holder")
+                    self.warn(f"#{n} {LABEL[cls]} is not sorted (not selected or no taught way) → putting the part "
+                              "back into the holder")
                 key = "put_back" if mode == "measure" else "to_bin"
                 self._skip_pending(keep=(key, "home"))
                 with self._step(key, "Put back"):
@@ -1741,24 +1801,29 @@ class Controller:
                 st["status"] = "skipped"
         self.ver["steps"] += 1
 
-    def _bench_seat_z(self, out_name: str, q_seat: np.ndarray, p0: np.ndarray) -> float:
-        """V18: height of the seat (first point of the exit path, taught with the part in the bench). The arm only
-        moves straight down/up at the bench — never sideways (V17's line-up move hit the 2.5″ bench)."""
-        z = float(fk(np.asarray(q_seat, dtype=float))[2, 3])
-        self.info(f"  seat (first point of {out_name}) {(p0[2] - z) * 1000:.0f} mm straight below")
-        return z
+    def _bench_seat(self, out_name: str, out_wps: List[np.ndarray]) -> Tuple[int, float]:
+        """V18: the seat is the LOWEST point of the exit path (taught with the part in the bench). Points before it are
+        the taught way from the bench approach down to above the seat; from there the arm only moves straight down.
+        Returns (index of the seat in out_wps, seat height z)."""
+        z = [float(fk(np.asarray(q, dtype=float))[2, 3]) for q in out_wps]
+        k = int(np.argmin(z))
+        self.debug(f"  seat = point {k + 1} of {out_name} (z {z[k] * 1000:.0f} mm)")
+        return k, z[k]
 
     def _rest_on_bench(self, s: Settings, mass_kg: float, d_f: np.ndarray, width_mm: float, max_w: float,
                        out_name: str, out_wps: List[np.ndarray]) -> Tuple[bool, float, float, bool, Optional[float]]:
-        """At the test bench (V18, only straight down/up): lower the part force-guarded until it rests or reaches
-        the seat height (first point of the exit path), open the gripper fully, 'test' for bench_pause_s
-        (or until Continue), straight down to the seat with open jaws, grasp there, then the exit path.
+        """At the test bench (V18): exit-path points before its lowest point (the seat) lead down into the bench,
+        then the part is lowered straight down and force-guarded until it rests or reaches the seat height, the
+        gripper opens fully, 'test' for bench_pause_s (or until Continue), straight down to the seat with open jaws,
+        grasp there, then the rest of the exit path from the seat.
         Returns contact, descent [m], rest load [kg], part held again, finger width after re-grasp [mm]."""
-        p0, o0 = self._pose()                       # approach pose above the bench (end of to_bench*)
-        seat_z = self._bench_seat_z(out_name, out_wps[0], p0)
         slow = min(s.speed, 0.1)
         thr_g = min(s.contact_g, s.contact_pct / 100.0 * mass_kg * 1000.0)
+        k, seat_z = self._bench_seat(out_name, out_wps)
         with self._step("bench", "Lower onto bench"):
+            if k:                                   # V18: taught way into the bench, down to above the seat
+                self._move_joints(out_wps[:k], slow, f"{out_name} down to above the seat (with part)")
+            p0, o0 = self._pose()                   # start of the straight, force-guarded descent
             max_dz = max(float(p0[2] - seat_z), 0.0)
             self.info(f"  lowering onto bench (stop at ≤ {thr_g:.0f} g rest load or at the seat {max_dz * 1000:.0f} mm "
                       "lower)")
@@ -1796,7 +1861,7 @@ class Controller:
                 self.info(f"  testing on the bench ({s.bench_pause_s:g} s) …")
                 self._sleep(float(s.bench_pause_s))
         held, w2 = True, None
-        exit_wps = list(out_wps)
+        exit_wps = list(out_wps[k:])               # from the seat out of the bench
         with self._step("regrasp", "Down to the seat, re-grasp" if release else "Hold"):
             if release:
                 p_now, _ = self._pose()                 # the part sinks into the bench when released →
@@ -1974,6 +2039,10 @@ class Controller:
         empty = 0
         try:
             while self.auto_on:
+                issues = self.path_issues()             # V18: the drive-type selection may change during auto mode
+                if issues:
+                    self.warn("Auto mode stopped: " + "; ".join(issues))
+                    break
                 res = self._cycle("sort")
                 if res["status"] in ("error", "part_lost_at_bench"):
                     self.warn(f"Auto mode stopped ({STATUS_TEXT[res['status']]}) — check the robot and the bench")
@@ -2498,6 +2567,10 @@ class RobotPanels:
                 self._num("SSD only if the model is ≥", "ssd_min_conf_pct", 0, 99, 5, "% sure", full=True,
                           tip="Below this probability an SSD decision goes to the likelier HDD class instead, because "
                               "an HDD sorted as SSD is the data-security risk. 0 = always the most likely class")
+                for cls in TYPE_PATHS:                                     # V18: selectable drive types
+                    self._switch(f"Sort {LABEL[cls]}", f"use_{cls}",
+                                 f"On: {LABEL[cls]} parts are sorted, all their paths must be taught "
+                                 f"({', '.join(TYPE_PATHS[cls])}). Off: they go back into the holder")
                 self._switch("Reject implausible parts", "reject_enabled",
                              "Parts outside the plausibility window of their class go to the reject bin "
                              "(to_reject) or back into the holder")
@@ -2594,8 +2667,12 @@ class RobotPanels:
                     ui.space()
                     self.b_save = self._button("Save path", "save", c.teach_save, "accent",
                                                "Replace the stored path with the draft and write the file")
-                self.l_draft_pts = ui.label("").classes("hint mono draft-pts")
+                self.draft_box = ui.column().classes("hint mono draft-pts w-full gap-0")   # V18: editable points
                 with ui.row().classes("w-full justify-end"):
+                    self.b_editpath = ui.button("Edit stored path", icon="edit", on_click=c.teach_edit, color=None) \
+                        .props("flat dense no-caps").classes("icon-btn") \
+                        .tooltip("Load the stored waypoints into the draft to drive to, replace, insert or remove "
+                                 "single points, then 'Save path'")
                     self.b_delpath = ui.button("Delete stored path", icon="delete_outline", on_click=self._delete_path,
                                                color=None).props("flat dense no-caps").classes("icon-btn")
             self.b_target = self._button("Finish at the start point", "flag", c.teach_end_target, classes="full",
@@ -2754,6 +2831,12 @@ class RobotPanels:
         if await self._confirm("Test drive" + (" backwards" if backwards else ""), text, ok_text="Drive"):
             c.drive_paths(names, backwards)
 
+    async def _teach_goto(self, i: int) -> None:
+        if not self.c.s.confirm_moves or await self._confirm(
+                f"Drive to waypoint #{i + 1}?", "The arm follows the draft's waypoints from the one nearest to it. "
+                "Teaching mode pauses while it moves. Clear the workspace.", ok_text="Drive"):
+            self.c.teach_goto(i)
+
     async def _delete_path(self) -> None:
         name = self.c.draft_path
         if not self.c.waypoints.get(name):
@@ -2900,8 +2983,21 @@ class RobotPanels:
         self.l_draft.set_text(f"Recording {c.draft_path} — draft {len(c.draft)} waypoint(s)"
                               + (f" · stored: {stored}" if stored else " · nothing stored yet"))
         if self._changed("draft_v", c.ver["draft"]):
-            self.l_draft_pts.set_text("\n".join(f"#{i + 1}  [" + ", ".join(f"{x:+.3f}" for x in q) + "]"
-                                                for i, q in enumerate(c.draft)) or "No waypoints recorded yet.")
+            self.draft_box.clear()
+            with self.draft_box:
+                if not c.draft:
+                    ui.label("No waypoints recorded yet.")
+                for i, q in enumerate(c.draft):
+                    with ui.row().classes("w-full items-center no-wrap gap-0"):
+                        ui.label(f"#{i + 1}  [" + ", ".join(f"{x:+.3f}" for x in q) + "]").classes("grow ellipsis")
+                        for icon, tip, fn in (
+                                ("my_location", "Drive to this waypoint along the draft", lambda i=i: self._teach_goto(i)),
+                                ("gps_fixed", "Replace this waypoint with the current pose", lambda i=i: c.teach_set(i)),
+                                ("add_location", "Insert the current pose after this waypoint",
+                                 lambda i=i: c.teach_set(i, insert=True)),
+                                ("delete_outline", "Remove this waypoint", lambda i=i: c.teach_remove(i))):
+                            ui.button(icon=icon, on_click=fn, color=None).props("flat round dense size=sm") \
+                                .classes("icon-btn").tooltip(tip)
         self.l_wpfile.set_text(str(c.wp_path().resolve()))
         st, end = c._link_targets(c.draft_path)
         if self._changed("target", (c.draft_path, end is not None)):
@@ -2917,8 +3013,9 @@ class RobotPanels:
             self.l_link.set_text(hint)
             self.l_link.set_visibility(bool(hint))
         en = bool(stored) and not c.busy
-        if self._changed("en_del", en):
+        if self._changed("en_del", (en, bool(c.draft))):
             self.b_delpath.set_enabled(en)
+            self.b_editpath.set_enabled(en and not c.draft)
 
     def _upd_ready(self) -> None:
         items = self.c.readiness()
@@ -2936,7 +3033,8 @@ class RobotPanels:
     def _upd_paths(self) -> None:
         """Path list in the teach-in card (the twin draws the same paths: Page._upd_twin_paths)."""
         c = self.c
-        sig = (c.ver["wp"], c.ver["draft"], c.draft_path)
+        required = c.required_paths()
+        sig = (c.ver["wp"], c.ver["draft"], c.draft_path, tuple(required))
         if not self._changed("paths_v", sig):
             return
         self.path_box.clear()
@@ -2954,7 +3052,7 @@ class RobotPanels:
                         ui.label(PATH_HINT[name]).classes("path-hint")
                     if n:
                         ui.label(f"{n} pts").classes("badge ok")
-                    elif name in OPTIONAL_PATHS:
+                    elif name not in required:
                         ui.label("optional").classes("badge")
                     else:
                         ui.label("missing").classes("badge miss")

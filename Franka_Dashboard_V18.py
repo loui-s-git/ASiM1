@@ -448,7 +448,7 @@ body { color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Rob
 .badge.miss { color: var(--warn-ink); border-color: color-mix(in srgb, var(--warning) 55%, transparent); }
 .draft { border-radius: 12px; border: 1px dashed var(--border); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .draft-title { font-size: 12.5px; font-weight: 600; color: var(--ink); }
-.draft-pts { max-height: 92px; overflow-y: auto; white-space: pre; font-size: 11px; }
+.draft-pts { max-height: 240px; overflow-y: auto; white-space: pre; font-size: 11px; }
 
 .logview { height: 270px; background: var(--raised) !important; border-radius: 12px; border: 1px solid var(--border);
        font-size: 11.5px; padding: 8px 10px; line-height: 1.5; }
