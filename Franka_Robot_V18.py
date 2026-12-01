@@ -1025,6 +1025,16 @@ class Controller:
                     out.append(q)
         return out
 
+    def holder_approach(self, to_holder: List[Any]) -> List[Any]:
+        """V18: the approach from the start point leaves out the point above the holder (P4: ≤ 15 mm beside the grasp
+        pose, ≥ 30 mm above it) and goes P3 → P5 → grasp. It stays stored for the ways back (to_holder backwards)."""
+        g = fk(np.asarray(to_holder[-1], dtype=float))[:3, 3]
+
+        def above_holder(q: Any) -> bool:
+            d = fk(np.asarray(q, dtype=float))[:3, 3] - g
+            return bool(np.hypot(d[0], d[1]) <= 0.015 and d[2] >= 0.03)
+        return [to_holder[0]] + [q for q in to_holder[1:-1] if not above_holder(q)] + [to_holder[-1]]
+
     def _lift_file(self) -> Path:
         wpf = self.wp_path()
         return wpf.with_name(wpf.stem + "_lift.json")
@@ -1147,6 +1157,8 @@ class Controller:
             w = [np.asarray(q, dtype=float) for q in self.waypoints[n]]
             if n in HOME_CLASS:                       # as in the cycle: the start point closes every way home
                 w = self._path(w, [self._home_q()])
+            if n == "to_holder" and not backwards:    # V18: as in the cycle, without the point above the holder
+                w = self.holder_approach(w)
             segs.append((n, w, n))
         if backwards:
             segs = [(n, list(reversed(w)), f"{n} backwards") for n, w, _ in reversed(segs) if n != LIFT]
@@ -1249,6 +1261,8 @@ class Controller:
         if start is None:
             self._drive_home()
             start = 0
+        if "to_holder" in wps:                    # V18: as in the cycle, without the point above the holder
+            wps["to_holder"] = self.holder_approach(wps["to_holder"])
         segs = [(n, wps.get(n), "lift out of the holder" if n == LIFT else n) for n in chain[start:]]
         if segs:
             self.info(f"Driving to the start of {name}: " + " → ".join(lbl for _, _, lbl in segs))
@@ -1454,6 +1468,10 @@ class Controller:
         if name == "to_holder" and len(self.draft) < 2:
             self.toast("to_holder needs ≥ 2 waypoints: start point … grasp pose", "warning")
             return
+        weigh = self.waypoints.get("to_weigh")
+        if name == "start_to_weigh" and weigh and float(np.max(np.abs(np.asarray(self.draft[-1]) - weigh[-1]))) > 0.005:
+            self.draft.append([float(x) for x in weigh[-1]])     # V18: always ends exactly at the weigh spot
+            self.info(f"start_to_weigh: weigh spot (end of to_weigh) appended as waypoint {len(self.draft)}")
         self.waypoints[name] = [list(q) for q in self.draft]
         try:
             self.save_waypoints()
@@ -1598,7 +1616,7 @@ class Controller:
                 # to_holder. (V12/V13 took a shortcut: to_weigh backwards → above the holder → straight down.)
                 with self._step("to_holder", "To holder (back to start → to_holder)"):
                     back = list(reversed(empty_path[:-1]))
-                    self._move_joints(self._path(back, [home_q], to_holder), s.speed,
+                    self._move_joints(self._path(back, [home_q], self.holder_approach(to_holder)), s.speed,
                                       f"{empty_way} backwards → start → to_holder")
             else:
                 if mode != "dry":
@@ -1608,7 +1626,7 @@ class Controller:
                     self.debug(f"  stored tare reused ({(time.time() - tare['t']) / 60:.1f} min old, "
                                f"{tare['where']})")
                 with self._step("to_holder"):
-                    self._move_joints(to_holder, s.speed, "to_holder")
+                    self._move_joints(self.holder_approach(to_holder), s.speed, "to_holder")
             if mode != "dry":
                 res["tare_age_s"] = 0.0 if tared_now else time.time() - self.tare["t"]
             p0, o0 = self._pose()                      # grasp pose at the holder

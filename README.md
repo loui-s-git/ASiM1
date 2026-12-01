@@ -73,9 +73,18 @@ Under "Classification" the switches "Sort SSD", "Sort HDD 2.5″" and "Sort HDD 
 | 16 | `to_reject25` | end of `out_bench25` | drop pose over the reject container | for SSD / HDD 2.5″ with defect rate > 0 |
 | 17 | `to_reject35` | end of `out_bench35` | drop pose over the reject container | for HDD 3.5″ with defect rate > 0 |
 
+## Still to teach in `waypoints_copy.json`
+
+`waypoints_copy.json` is the working copy of `waypoints.json` (set it as the waypoints file in the dashboard to drive it). Some of its paths are placeholders and have to be taught before the robot drives them:
+
+- **3.5″ bench:** `to_bench35` and `out_bench35` are currently the same paths as `to_bench25` and `out_bench25`, so an HDD 3.5″ goes to the 2.5″ bench. Teach both for the 3.5″ bench (sections 10 and 11); `to_hdd35` then has to start at the new end of `out_bench35` (section 12).
+- **Reject way after the bench test:** a defective part goes out of the bench (`out_bench25` / `out_bench35`), then `to_reject25` / `to_reject35` to above the reject container, is released there, and `home_reject` takes the arm back to the start point. At the moment `to_reject25` is only the end point of `out_bench25` (the part would be released right there), `to_reject35` is empty, and `home_reject` is the last three points of `home_hdd25`, so it does not start at the reject container. Teach `to_reject25` and `to_reject35` from the bench exit to above the reject container and `home_reject` from there to the start point (sections 15 to 17). `to_reject` (section 14) is only the weigh spot so far; it is needed for classifier rejects only.
+
+With HDD 3.5″ selected and a defect rate above 0 no cycle starts while `to_reject35` is missing.
+
 ## Preparation and basic rules
 
-- [ ] **Set the lift height first.** Set "Lift height" in the Motion section, for example to 50 mm. Do not change it afterwards, otherwise `to_holder` and `to_weigh` no longer fit together.
+- [ ] **Set the lift height first.** Set "Lift height" in the Motion section, for example to 50 mm. Do not change it afterwards, otherwise `to_weigh` no longer starts at the pose after the lift.
 - [ ] **Start slowly.** Set the "Speed factor" to 0.1 for the first test drives.
 - [ ] **Calibrate the gripper** with "Home gripper".
 - [ ] **Have drives ready:** one SSD, one HDD 2.5″ and one HDD 3.5″.
@@ -98,47 +107,46 @@ Rules for every path:
 
 Put a drive into the holder and open the gripper.
 
-- [ ] **P1 start point:** free above the table, gripper pointing down. All ways back end here. To keep the old start point, drive "Go to start" first and press W there.
-- [ ] **P2 intermediate point** in free space towards the holder.
-- [ ] **P3 intermediate point** 10 to 15 cm above the holder, gripper already aligned.
-- [ ] **P4 exactly above the grasp pose, at lift height:** guide the open gripper by hand into the grasp pose and do not press W yet. Then move up by the lift height with the Straight buttons, for 50 mm five times 10 mm. Only then W.
-- [ ] **P5 grasp pose:** move the same distance back down with the Straight buttons and press W.
-- [ ] **Save.**
+- [x] **P1 start point:** free above the table, gripper pointing down. All ways back end here. To keep the old start point, drive "Go to start" first and press W there.
+- [x] **P2 intermediate point** in free space towards the holder.
+- [x] **P3 intermediate point** low beside the holder. On the way in the arm drives from here straight to P5, so that move has to be free.
+- [x] **P4 above the holder,** 10 to 15 cm straight above the grasp pose (at most 15 mm beside it), gripper already aligned.
+- [x] **P5 start of the C-curve:** a few centimetres beside the grasp pose and just above it.
+- [x] **P6 grasp pose:** guide the open gripper by hand around the drive. W.
+- [x] **Save.**
 
-P4 is also the way back after an empty grasp and after putting a part back. That is why it has to be exactly above the grasp pose.
+P4 is stored, but the approach from the start point leaves it out and goes from P3 over P5 into the grasp pose (also in test drives and 'Drive to end of previous path'). The ways back drive `to_holder` backwards with P4: after an empty grasp and after putting a part back. The dashboard recognises P4 as an intermediate point at most 15 mm beside the grasp pose and at least 30 mm above it. Straight down from P4 into the grasp pose does not work at the holder. After the grasp the part is lifted straight up by the lift height (50 mm by default) before `to_weigh`, so that space above the grasp pose has to be free.
 
 ## 2. `to_weigh`: from the pose after the lift to the weigh spot
 
 The drive button drives `to_holder`, lifts and stops exactly at P1.
 
-- [ ] **P1 pose after the lift:** W right away.
-- [ ] **P2 further up:** move up with the Straight buttons until a drive would be completely out of the holder with 2 cm to spare. W.
-- [ ] **P3 intermediate point** towards the weigh spot.
-- [ ] **P4 intermediate point** just before the weigh spot.
-- [ ] **P5 weigh spot:** free in the air, nothing touches the hand or cables. Every part is tared and weighed here. W.
-- [ ] **Save.**
+- [x] **P1 pose after the lift:** W right away.
+- [x] **P2 further up:** move up with the Straight buttons until a drive would be completely out of the holder with 2 cm to spare. W.
+- [x] **P3 intermediate point** towards the weigh spot.
+- [x] **P4 intermediate point** just before the weigh spot.
+- [x] **P5 weigh spot:** free in the air, nothing touches the hand or cables. Every part is tared and weighed here. W.
+- [x] **Save.**
 
 ## 3. `start_to_weigh`: empty from the start point to the weigh spot
 
 Optional, but recommended. Without this path the empty arm jumps straight from the start point across the holder. The drive button drives to the start point.
 
-- [ ] **P1 start point:** W right away.
-- [ ] **P2 intermediate point** on a way that avoids the holder.
-- [ ] **P3 intermediate point.**
-- [ ] **P4 intermediate point** close to the weigh spot.
-- [ ] **P5 weigh spot:** press "Finish at the weigh spot". This appends the exact weigh spot as the last point.
-- [ ] **Save.**
+- [x] **P1 start point:** W right away.
+- [x] **P2 intermediate point** close to the weigh spot.
+- [x] **P3 weigh spot:** press "Finish at the weigh spot", or just save: the dashboard always appends the exact weigh spot (the last point of `to_weigh`) as the last point, so the path ends there.
+- [x] **Save.**
 
 ## 4. `to_bench25`: from the weigh spot to the approach pose above the 2.5″ bench
 
 After the drive button the arm stands at the weigh spot. Take an SSD into the gripper there with "Test grasp".
 
-- [ ] **P1 weigh spot:** W right away.
-- [ ] **P2 intermediate point** towards the bench.
-- [ ] **P3 intermediate point** keeping clear of the 3.5″ bench. The two benches are only 68 mm apart.
-- [ ] **P4 intermediate point** 10 to 15 cm above the bench, gripper already turned as for inserting.
-- [ ] **P5 approach pose:** guide the SSD by hand into the slot until it sits, and do not press W yet. Then move up with the Straight buttons until the lower edge of the SSD is 2 to 5 cm above the bench. **Count the steps.** W.
-- [ ] **Save** and do not move the arm any more.
+- [x] **P1 weigh spot:** W right away.
+- [x] **P2 intermediate point** towards the bench.
+- [x] **P3 intermediate point** keeping clear of the 3.5″ bench. The two benches are only 68 mm apart.
+- [x] **P4 intermediate point** 10 to 15 cm above the bench, gripper already turned as for inserting.
+- [x] **P5 approach pose:** guide the SSD by hand into the slot until it sits, and do not press W yet. Then move up with the Straight buttons until the lower edge of the SSD is 2 to 5 cm above the bench. **Count the steps.** W.
+- [x] **Save** and do not move the arm any more.
 
 ## 5. `out_bench25`: from the seat in the 2.5″ bench to clear above it
 
@@ -146,34 +154,34 @@ If the bench cannot be reached straight from above, the path may also start at t
 
 Directly afterwards; the arm still stands at the approach pose and holds the SSD.
 
-- [ ] **P1 seat:** move back down exactly the same steps with the Straight buttons, the last ones with 2 mm. The SSD then sits fully in the bench again. W.
-- [ ] **P2:** 10 mm up. W.
-- [ ] **P3:** further up until the SSD is completely out of the bench with 2 cm to spare. W.
-- [ ] **P4:** away from the bench towards the containers, at a safe height. W.
-- [ ] **P5 neutral pose,** clear of both benches. `to_ssd` and `to_hdd25` start here. W.
-- [ ] **Save.**
+- [x] **P1 seat:** move back down exactly the same steps with the Straight buttons, the last ones with 2 mm. The SSD then sits fully in the bench again. W.
+- [x] **P2:** 10 mm up. W.
+- [x] **P3:** further up until the SSD is completely out of the bench with 2 cm to spare. W.
+- [x] **P4:** away from the bench towards the containers, at a safe height. W.
+- [x] **P5 neutral pose,** clear of both benches. `to_ssd` and `to_hdd25` start here. W.
+- [x] **Save.**
 
 ## 6. `to_ssd`: from the end of `out_bench25` to above the SSD container
 
 Directly afterwards; the SSD is still in the gripper.
 
-- [ ] **P1 end of `out_bench25`:** W right away.
-- [ ] **P2 intermediate point** around obstacles.
-- [ ] **P3 intermediate point** around obstacles.
-- [ ] **P4:** 10 to 15 cm above the SSD container.
-- [ ] **P5 drop pose:** centred above the container, the lower edge of the SSD a few centimetres above the rim. W.
-- [ ] **Save.** Then press "Open gripper" so the SSD falls into the container.
+- [x] **P1 end of `out_bench25`:** W right away.
+- [x] **P2 intermediate point** around obstacles.
+- [x] **P3 intermediate point** around obstacles.
+- [x] **P4:** 10 to 15 cm above the SSD container.
+- [x] **P5 drop pose:** centred above the container, the lower edge of the SSD a few centimetres above the rim. W.
+- [x] **Save.** Then press "Open gripper" so the SSD falls into the container.
 
 ## 7. `home_ssd`: from the SSD container back to the start point
 
 Directly afterwards.
 
-- [ ] **P1 drop pose:** W right away.
-- [ ] **P2:** straight up out of the container with the Straight buttons. W.
-- [ ] **P3 intermediate point** around obstacles.
-- [ ] **P4 intermediate point** close to the start point.
-- [ ] **P5 start point:** press "Finish at the start point". This appends the exact start point.
-- [ ] **Save.**
+- [x] **P1 drop pose:** W right away.
+- [x] **P2:** straight up out of the container with the Straight buttons. W.
+- [x] **P3 intermediate point** around obstacles.
+- [x] **P4 intermediate point** close to the start point.
+- [x] **P5 start point:** press "Finish at the start point". This appends the exact start point.
+- [x] **Save.**
 
 If you leave out P5, the program still appends the start point, but it then drives an untaught jump to it.
 
@@ -181,23 +189,23 @@ If you leave out P5, the program still appends the start point, but it then driv
 
 The drive button drives the whole chain to the end of `out_bench25`. Take an HDD 2.5″ into the gripper there with "Test grasp".
 
-- [ ] **P1 end of `out_bench25`:** W right away.
-- [ ] **P2 intermediate point** around obstacles.
-- [ ] **P3 intermediate point** around obstacles.
-- [ ] **P4:** 10 to 15 cm above the HDD 2.5″ container.
-- [ ] **P5 drop pose:** centred above the container, the lower edge of the HDD a few centimetres above the rim. W.
-- [ ] **Save.** Then press "Open gripper".
+- [x] **P1 end of `out_bench25`:** W right away.
+- [x] **P2 intermediate point** around obstacles.
+- [x] **P3 intermediate point** around obstacles.
+- [x] **P4:** 10 to 15 cm above the HDD 2.5″ container.
+- [x] **P5 drop pose:** centred above the container, the lower edge of the HDD a few centimetres above the rim. W.
+- [x] **Save.** Then press "Open gripper".
 
 ## 9. `home_hdd25`: from the HDD 2.5″ container back to the start point
 
 Directly afterwards.
 
-- [ ] **P1 drop pose:** W right away.
-- [ ] **P2:** straight up out of the container with the Straight buttons. W.
-- [ ] **P3 intermediate point** around obstacles.
-- [ ] **P4 intermediate point** close to the start point.
-- [ ] **P5 start point:** press "Finish at the start point".
-- [ ] **Save.**
+- [x] **P1 drop pose:** W right away.
+- [x] **P2:** straight up out of the container with the Straight buttons. W.
+- [x] **P3 intermediate point** around obstacles.
+- [x] **P4 intermediate point** close to the start point.
+- [x] **P5 start point:** press "Finish at the start point".
+- [x] **Save.**
 
 ## 10. `to_bench35`: from the weigh spot to the approach pose above the 3.5″ bench
 
@@ -251,7 +259,7 @@ Directly afterwards.
 
 Only needed when "Reject implausible parts" is on. Rejects do not go via the bench. After the drive button the arm stands at the weigh spot. Take any drive into the gripper there with "Test grasp".
 
-- [ ] **P1 weigh spot:** W right away.
+- [x] **P1 weigh spot:** W right away.
 - [ ] **P2 intermediate point** around obstacles.
 - [ ] **P3 intermediate point** around obstacles.
 - [ ] **P4:** 10 to 15 cm above the reject container.
@@ -265,15 +273,15 @@ Required as soon as `to_reject` is taught or the defect rate is above 0. Directl
 - [ ] **P1 drop pose:** W right away.
 - [ ] **P2:** straight up out of the container with the Straight buttons. W.
 - [ ] **P3 intermediate point** around obstacles.
-- [ ] **P4 intermediate point** close to the start point.
-- [ ] **P5 start point:** press "Finish at the start point".
+- [x] **P4 intermediate point** close to the start point.
+- [x] **P5 start point:** press "Finish at the start point".
 - [ ] **Save.**
 
 ## 16. `to_reject25`: from the 2.5″ bench exit to the reject container
 
 Needed when the defect rate under "Testing bench" is above 0 (default 50 %). After the bench test the dashboard decides at random whether the part is defective. Defective SSDs and HDDs 2.5″ go along this path into the reject container and back via `home_reject`. The drive button drives the chain to the end of `out_bench25`. Take an SSD into the gripper there with "Test grasp".
 
-- [ ] **P1 end of `out_bench25`:** W right away.
+- [x] **P1 end of `out_bench25`:** W right away.
 - [ ] **P2 intermediate point** around obstacles.
 - [ ] **P3 intermediate point** around obstacles.
 - [ ] **P4:** 10 to 15 cm above the reject container.
