@@ -270,6 +270,8 @@ Only needed when "Reject implausible parts" is on. Rejects do not go via the ben
 
 Required as soon as `to_reject` is taught or the defect rate is above 0. Directly afterwards. Without `to_reject`, teach 16 (`to_reject25`) first and then this path; the drive button then goes via the 2.5″ bench to the reject container.
 
+After a defective bench test the empty gripper claps (closes to 10 mm, opens to 40 mm, again and again) for the whole way from the end of `to_reject25` / `to_reject35` along `home_reject` to the start point. If `to_reject*` does not end where `home_reject` starts, the arm swings over in a big untaught arc first; that arc is wanted. Keep hands away from the fingers on this way.
+
 - [ ] **P1 drop pose:** W right away.
 - [ ] **P2:** straight up out of the container with the Straight buttons. W.
 - [ ] **P3 intermediate point** around obstacles.

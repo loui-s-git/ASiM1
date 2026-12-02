@@ -153,6 +153,7 @@ NICE_MODE = {"kIdle": "Idle", "kMove": "Moving", "kGuiding": "Guiding", "kReflex
 PAYLOAD_KG, HAND_KG = 3.0, 1.0
 MAX_PART_G = (PAYLOAD_KG - HAND_KG) * 1000.0
 HAND_FORCE_MAX_N, HAND_TRAVEL_MM, HAND_SPEED_MAX_MMS = 70.0, 80.0, 30.0
+CLAP_MM = (10.0, 40.0)   # V18: the empty gripper "claps" between these widths on the way home from a bench reject
 
 STEP_SETS = {
     # V12: open → empty to the weigh spot → tare → to holder → grasp → lift → to_weigh → weigh → bench …
@@ -957,6 +958,27 @@ class Controller:
                    f"in {time.time() - t0:.2f} s")
         self._check_abort()
         return bool(ok)
+
+    def _with_clapping(self, motion: Callable[[], None]) -> None:
+        """V18 (user wish): the empty gripper opens and closes (CLAP_MM, full Hand speed) while the arm runs 'motion'.
+        The gripper is a separate device, so it can move during an arm motion; STOP ends both."""
+        done = threading.Event()
+
+        def clap() -> None:
+            try:
+                while not done.is_set():
+                    for w in CLAP_MM:                   # always ends on the open stroke
+                        if self._grip_move(w / 1000.0, HAND_SPEED_MAX_MMS / 1000.0) is False:
+                            return
+            except Exception as e:                      # Abort, or gripper.stop() from STOP
+                self.debug(f"clapping ended: {type(e).__name__}: {e}")
+        t = threading.Thread(target=clap, daemon=True, name="clap")
+        t.start()
+        try:
+            motion()
+        finally:
+            done.set()
+            t.join()
 
     def _gripper_state(self):
         gs = self.gripper.read_once()
@@ -1767,7 +1789,11 @@ class Controller:
                 self._grip_move(max_w, s.open_speed)
             self.info(f"#{n} dropped into container '{bin_cls}'")
             with self._step("home"):
-                self._move_joints(home_from(bin_cls), s.speed, HOME_PATH[bin_cls])
+                home = lambda: self._move_joints(home_from(bin_cls), s.speed, HOME_PATH[bin_cls])  # noqa: E731
+                if broken:                              # V18: the big arc from the reject drop to home_reject is
+                    self._with_clapping(home)           # wanted (user) — the gripper claps on it
+                else:
+                    home()
             res["status"] = "ok" if contact else "ok_no_bench_contact"
             self.toast(f"#{n} → {LABEL[bin_cls]}" + (" (bench test: defective)" if broken else "")
                        + f" · {mass_g:.0f} g · {width_mm:.1f} mm" + ("" if contact else " · no bench contact"),
