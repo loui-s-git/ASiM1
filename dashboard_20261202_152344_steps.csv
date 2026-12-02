@@ -1,0 +1,69 @@
+part,mode,part_status,step,label,step_status,t_start,t_end,duration_s
+26,sort,ok,open,Open,done,2026-12-02T15:23:48.031,2026-12-02T15:23:48.486,0.455
+26,sort,ok,to_weigh,Empty to weigh spot,skipped,,,
+26,sort,ok,tare,Tare,skipped,,,
+26,sort,ok,to_holder,To holder,done,2026-12-02T15:23:48.487,2026-12-02T15:23:52.454,3.967
+26,sort,ok,grasp,Grasp,done,2026-12-02T15:23:52.454,2026-12-02T15:23:55.885,3.431
+26,sort,ok,lift,Lift & to weigh spot,done,2026-12-02T15:23:55.885,2026-12-02T15:24:01.563,5.678
+26,sort,ok,weigh,Weigh,done,2026-12-02T15:24:01.563,2026-12-02T15:24:03.565,2.002
+26,sort,ok,classify,Classify,done,2026-12-02T15:24:03.565,2026-12-02T15:24:03.565,0.001
+26,sort,ok,to_bench,To Bench 2.5″,done,2026-12-02T15:24:03.566,2026-12-02T15:24:08.515,4.950
+26,sort,ok,bench,Lower onto bench,done,2026-12-02T15:24:08.516,2026-12-02T15:24:14.808,6.292
+26,sort,ok,bench_open,Open at bench,done,2026-12-02T15:24:14.808,2026-12-02T15:24:17.942,3.134
+26,sort,ok,bench_test,Test 10 s,done,2026-12-02T15:24:17.942,2026-12-02T15:24:27.942,10.000
+26,sort,ok,regrasp,"Down to the seat, re-grasp",done,2026-12-02T15:24:27.942,2026-12-02T15:24:32.875,4.933
+26,sort,ok,bench_out,Exit path Exit 2.5″ bench,done,2026-12-02T15:24:32.875,2026-12-02T15:24:35.445,2.570
+26,sort,ok,to_bin,To Reject container,done,2026-12-02T15:24:35.503,2026-12-02T15:24:39.179,3.676
+26,sort,ok,release,Release,done,2026-12-02T15:24:39.179,2026-12-02T15:24:42.208,3.029
+26,sort,ok,home,Home,done,2026-12-02T15:24:42.208,2026-12-02T15:24:50.617,8.409
+27,sort,ok,open,Open,done,2026-12-02T15:25:24.530,2026-12-02T15:25:25.303,0.772
+27,sort,ok,to_weigh,Empty to weigh spot,skipped,,,
+27,sort,ok,tare,Tare,skipped,,,
+27,sort,ok,to_holder,To holder,done,2026-12-02T15:25:25.303,2026-12-02T15:25:29.280,3.977
+27,sort,ok,grasp,Grasp,done,2026-12-02T15:25:29.280,2026-12-02T15:25:32.101,2.820
+27,sort,ok,lift,Lift & to weigh spot,done,2026-12-02T15:25:32.101,2026-12-02T15:25:37.748,5.647
+27,sort,ok,weigh,Weigh,done,2026-12-02T15:25:37.748,2026-12-02T15:25:39.749,2.002
+27,sort,ok,classify,Classify,done,2026-12-02T15:25:39.749,2026-12-02T15:25:39.750,0.001
+27,sort,ok,to_bench,To bench,skipped,,,
+27,sort,ok,bench,Lower onto bench,skipped,,,
+27,sort,ok,bench_open,Open at bench,skipped,,,
+27,sort,ok,bench_test,Test,skipped,,,
+27,sort,ok,regrasp,Re-grasp,skipped,,,
+27,sort,ok,bench_out,Exit path,skipped,,,
+27,sort,ok,to_bin,To reject container,done,2026-12-02T15:25:39.751,2026-12-02T15:25:43.318,3.567
+27,sort,ok,release,Release,done,2026-12-02T15:25:43.318,2026-12-02T15:25:46.063,2.745
+27,sort,ok,home,Home,done,2026-12-02T15:25:46.063,2026-12-02T15:25:50.769,4.706
+28,sort,ok,open,Open,done,2026-12-02T15:25:53.773,2026-12-02T15:25:54.141,0.368
+28,sort,ok,to_weigh,Empty to weigh spot,skipped,,,
+28,sort,ok,tare,Tare,skipped,,,
+28,sort,ok,to_holder,To holder,done,2026-12-02T15:25:54.141,2026-12-02T15:25:58.108,3.967
+28,sort,ok,grasp,Grasp,done,2026-12-02T15:25:58.108,2026-12-02T15:26:01.593,3.485
+28,sort,ok,lift,Lift & to weigh spot,done,2026-12-02T15:26:01.593,2026-12-02T15:26:07.272,5.679
+28,sort,ok,weigh,Weigh,done,2026-12-02T15:26:07.272,2026-12-02T15:26:09.274,2.002
+28,sort,ok,classify,Classify,done,2026-12-02T15:26:09.274,2026-12-02T15:26:09.275,0.001
+28,sort,ok,to_bench,To Bench 2.5″,done,2026-12-02T15:26:09.275,2026-12-02T15:26:14.245,4.970
+28,sort,ok,bench,Lower onto bench,done,2026-12-02T15:26:14.248,2026-12-02T15:26:20.451,6.202
+28,sort,ok,bench_open,Open at bench,done,2026-12-02T15:26:20.451,2026-12-02T15:26:23.481,3.031
+28,sort,ok,bench_test,Test 10 s,done,2026-12-02T15:26:23.481,2026-12-02T15:26:33.481,10.000
+28,sort,ok,regrasp,"Down to the seat, re-grasp",done,2026-12-02T15:26:33.481,2026-12-02T15:26:38.299,4.817
+28,sort,ok,bench_out,Exit path Exit 2.5″ bench,done,2026-12-02T15:26:38.299,2026-12-02T15:26:40.929,2.630
+28,sort,ok,to_bin,To Reject container,done,2026-12-02T15:26:41.030,2026-12-02T15:26:44.710,3.680
+28,sort,ok,release,Release,done,2026-12-02T15:26:44.710,2026-12-02T15:26:47.786,3.076
+28,sort,ok,home,Home,done,2026-12-02T15:26:47.786,2026-12-02T15:26:56.196,8.410
+29,sort,ok,open,Open,done,2026-12-02T15:26:59.200,2026-12-02T15:26:59.561,0.361
+29,sort,ok,to_weigh,Empty to weigh spot,skipped,,,
+29,sort,ok,tare,Tare,skipped,,,
+29,sort,ok,to_holder,To holder,done,2026-12-02T15:26:59.562,2026-12-02T15:27:03.530,3.968
+29,sort,ok,grasp,Grasp,done,2026-12-02T15:27:03.530,2026-12-02T15:27:06.325,2.795
+29,sort,ok,lift,Lift & to weigh spot,done,2026-12-02T15:27:06.325,2026-12-02T15:27:12.015,5.690
+29,sort,ok,weigh,Weigh,done,2026-12-02T15:27:12.015,2026-12-02T15:27:14.072,2.057
+29,sort,ok,classify,Classify,done,2026-12-02T15:27:14.072,2026-12-02T15:27:14.073,0.001
+29,sort,ok,to_bench,To Bench 3.5″,done,2026-12-02T15:27:14.073,2026-12-02T15:27:19.442,5.369
+29,sort,ok,bench,Lower onto bench,done,2026-12-02T15:27:19.442,2026-12-02T15:27:23.990,4.548
+29,sort,ok,bench_open,Open at bench,done,2026-12-02T15:27:23.990,2026-12-02T15:27:26.429,2.438
+29,sort,ok,bench_test,Test 10 s,done,2026-12-02T15:27:26.429,2026-12-02T15:27:36.429,10.000
+29,sort,ok,regrasp,"Down to the seat, re-grasp",done,2026-12-02T15:27:36.429,2026-12-02T15:27:40.694,4.265
+29,sort,ok,bench_out,Exit path Exit 3.5″ bench,done,2026-12-02T15:27:40.694,2026-12-02T15:27:43.809,3.115
+29,sort,ok,to_bin,To HDD 3.5″ container,done,2026-12-02T15:27:43.817,2026-12-02T15:27:48.153,4.336
+29,sort,ok,release,Release,done,2026-12-02T15:27:48.153,2026-12-02T15:27:50.752,2.599
+29,sort,ok,home,Home,done,2026-12-02T15:27:50.753,2026-12-02T15:27:58.070,7.317
