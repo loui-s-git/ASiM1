@@ -1114,12 +1114,8 @@ class Controller:
                 d = float(np.max(np.abs(q - w)))
                 if best is None or d < best[0]:
                     best = (d, name, i)
-        if best is None or best[0] > 0.3:
-            near = f" (nearest: {best[1]} point {best[2] + 1}, {best[0]:.2f} rad away)" if best else ""
-            raise RuntimeError("the arm is not close to any taught path" + near + " — guide it by hand (teaching "
-                               "mode) next to a taught waypoint or the start point, then try again")
-        d, name, i = best
-        qs = wp[name]
+        d, name, i = best        # V18: no distance limit (user: it only got in the way) — far away, the first move
+        qs = wp[name]            # to the nearest waypoint is a direct, untaught joint move
         if name == "to_holder":
             route = list(reversed(qs[:i + 1]))
         elif name == "to_weigh":
@@ -1440,10 +1436,7 @@ class Controller:
         pts = [np.asarray(p, dtype=float) for p in self.draft]
         q = self._read_q()
         d = [float(np.max(np.abs(q - p))) for p in pts]
-        j = int(np.argmin(d))
-        if d[j] > 0.3:
-            raise RuntimeError(f"the arm is {d[j]:.2f} rad from the nearest waypoint of {self.draft_path} — "
-                               "'Drive to end of previous path' first")
+        j = int(np.argmin(d))                      # V18: no distance limit — far away, a direct move to point j first
         was_teaching = self.teaching
         if was_teaching:
             self._set_teaching(False)
